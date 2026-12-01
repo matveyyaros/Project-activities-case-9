@@ -3,7 +3,7 @@ defaults:
   - pipeline@_global_: Ridge_None
   - _self_
 
-seed: 1911
+seed: 3402
 output_path: "\\model.joblib"
 
 

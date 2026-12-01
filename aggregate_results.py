@@ -246,34 +246,43 @@ def aggregate_results(base_path: str) -> tuple:
         metrics_data = load_json_file(metrics_file)
         
         scoring_metric = extract_scoring_metric(grid_search_data)
-        combinations = extract_cv_results(grid_search_data)
         
         # Извлекаем val_score для лучшей модели
         val_score = extract_val_score(metrics_data, scoring_metric)
         
+        # Пропускаем архитектуру, если нет val_score
+        if val_score is None:
+            print(f"  Пропущено: нет val_score")
+            continue
+        
         # Определяем индекс лучшей комбинации
         best_index = grid_search_data.get('best_index', 0)
+        cv_results = grid_search_data.get('cv_results', [])
+        
+        if not cv_results or best_index >= len(cv_results):
+            print(f"  Ошибка: нет результатов cv_results")
+            continue
+        
+        # Берём только лучшую комбинацию
+        best_result = cv_results[best_index]
         
         # Извлекаем информацию о разбиении только один раз (все модели используют одинаковое разбиение)
         if cv_info is None:
             cv_info = extract_cv_split_info(grid_search_data)
         
-        print(f"  Найдено {len(combinations)} комбинаций гиперпараметров")
+        print(f"  Лучший результат: test_score={best_result.get('mean_test_score', 'N/A'):.4f}")
         
-        for i, combo in enumerate(combinations):
-            # val_score только для лучшей комбинации
-            is_best = (i == best_index)
-            result = {
-                'architecture': architecture_name,
-                'hyperparameters': combo['hyperparameters'],
-                'scoring_metric': scoring_metric,
-                'train_score_mean': combo['train_score_mean'],
-                'train_score_std': combo['train_score_std'],
-                'test_score_mean': combo['test_score_mean'],
-                'test_score_std': combo['test_score_std'],
-                'val_score': val_score if is_best else None,
-            }
-            all_results.append(result)
+        result = {
+            'architecture': architecture_name,
+            'hyperparameters': best_result.get('params', {}),
+            'scoring_metric': scoring_metric,
+            'train_score_mean': best_result.get('mean_train_score'),
+            'train_score_std': best_result.get('std_train_score'),
+            'test_score_mean': best_result.get('mean_test_score'),
+            'test_score_std': best_result.get('std_test_score'),
+            'val_score': val_score,
+        }
+        all_results.append(result)
     
     if not all_results:
         print("Нет данных для агрегации")
