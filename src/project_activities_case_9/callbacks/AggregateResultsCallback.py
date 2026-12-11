@@ -379,10 +379,13 @@ class AggregateResultsCallback(Callback):
             # Извлекаем информацию о этапах пайплайна
             pipeline_info = self._extract_pipeline_info(arch_folder)
             
+            # Гиперпараметры берём из best_params в корне grid_search_data
+            best_params = grid_search_data.get('best_params', {})
+            
             result = {
                 'architecture': architecture_name,
                 'pipeline': pipeline_info,
-                'hyperparameters': best_result.get('params', {}),
+                'hyperparameters': best_params,
                 'scoring_metric': scoring_metric,
                 'train_score_mean': best_result.get('mean_train_score'),
                 'train_score_std': best_result.get('std_train_score'),
