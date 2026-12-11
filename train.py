@@ -93,7 +93,7 @@ def main(cfg: DictConfig):
     df = df[df["Row#"] < 759]
     X = df[cfg.data.numerical_features]
     y = df[cfg.data.target_feature]
-    X_train, X_test, y_train, y_test = train_test_split(
+    X_train, X_val, y_train, Y_val = train_test_split(
         X, y,
         test_size=cfg.data.test_size,
         random_state=cfg.seed,
@@ -154,13 +154,10 @@ def main(cfg: DictConfig):
         grid = None
 
     # 5. Оценка на тесте
-    y_pred = model.predict(X_test)
-    r2 = r2_score(y_test, y_pred)
-    print(f"\n✅ R2 на тесте: {r2:.4f}")
-    
+    y_pred = model.predict(X_val)    
     # 6. Генерация отчёта
     report_output = hydra.core.hydra_config.HydraConfig.get().runtime.output_dir + cfg.output_path
-    generate_report(y_true=y_test, y_pred=y_pred, cfg=cfg, model=model, output_dir=report_output, grid=grid)
+    generate_report(y_true=Y_val, y_pred=y_pred, cfg=cfg, model=model, output_dir=report_output, grid=grid)
 
     # 7. Сохранение модели
     model_output = hydra.core.hydra_config.HydraConfig.get().runtime.output_dir + cfg.output_path
