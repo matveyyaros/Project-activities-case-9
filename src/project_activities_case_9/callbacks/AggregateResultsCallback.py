@@ -12,8 +12,11 @@ Hydra callback для агрегации результатов моделей �
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import shutil
 from typing import Any, Dict, List, Optional
 
+import joblib
+import numpy as np
 import pandas as pd
 from hydra.core.hydra_config import HydraConfig
 from hydra.experimental.callback import Callback
@@ -274,7 +277,7 @@ class AggregateResultsCallback(Callback):
         
         if cv_raw:
             # Определяем тип кросс-валидации
-            if 'KFold' in cv_raw:
+            if 'KFold' in cv_raw and 'StratifiedKFold' not in cv_raw:
                 cv_info['cv_type'] = 'KFold'
             elif 'StratifiedKFold' in cv_raw:
                 cv_info['cv_type'] = 'StratifiedKFold'
@@ -310,6 +313,151 @@ class AggregateResultsCallback(Callback):
                     pass
         
         return cv_info
+    
+    def _extract_cv_info_from_metrics(self, metrics_data: Dict) -> Dict[str, Any]:
+        """
+        Извлекает информацию о параметрах разбиения кросс-валидации из metrics.json.
+        
+        Args:
+            metrics_data: Данные из metrics.json
+            
+        Returns:
+            Словарь с информацией о разбиении
+        """
+        cv_info = {
+            'cv_type': None,
+            'n_splits': None,
+            'shuffle': None,
+            'random_state': None,
+            'cv_raw': None
+        }
+        
+        if not metrics_data:
+            return cv_info
+        
+        grid_search = metrics_data.get('grid_search', {})
+        cv_raw = grid_search.get('cv', '')
+        cv_info['cv_raw'] = cv_raw
+        
+        if cv_raw:
+            # Определяем тип кросс-валидации
+            if 'KFold' in cv_raw and 'StratifiedKFold' not in cv_raw:
+                cv_info['cv_type'] = 'KFold'
+            elif 'StratifiedKFold' in cv_raw:
+                cv_info['cv_type'] = 'StratifiedKFold'
+            elif 'RepeatedKFold' in cv_raw:
+                cv_info['cv_type'] = 'RepeatedKFold'
+            elif 'LeaveOneOut' in cv_raw:
+                cv_info['cv_type'] = 'LeaveOneOut'
+            else:
+                cv_info['cv_type'] = 'Unknown'
+            
+            # Извлекаем n_splits
+            if 'n_splits' in grid_search:
+                cv_info['n_splits'] = grid_search['n_splits']
+            elif 'n_splits=' in cv_raw:
+                try:
+                    n_splits_str = cv_raw.split('n_splits=')[1].split(',')[0].split(')')[0]
+                    cv_info['n_splits'] = int(n_splits_str)
+                except (IndexError, ValueError):
+                    pass
+            
+            # Извлекаем shuffle
+            if 'shuffle=True' in cv_raw:
+                cv_info['shuffle'] = True
+            elif 'shuffle=False' in cv_raw:
+                cv_info['shuffle'] = False
+            
+            # Извлекаем random_state
+            if 'random_state=' in cv_raw:
+                try:
+                    random_state_str = cv_raw.split('random_state=')[1].split(',')[0].split(')')[0]
+                    cv_info['random_state'] = int(random_state_str)
+                except (IndexError, ValueError):
+                    pass
+        
+        return cv_info
+    
+    def _extract_feature_importance(self, model_path: Path, config_data: Dict) -> Optional[Dict[str, float]]:
+        """
+        Извлекает feature importance из обученной модели.
+        
+        Поддерживает:
+        - Деревья решений (DecisionTree): feature_importances_
+        - Ансамбли (RandomForest, GradientBoosting): feature_importances_
+        - Линейные модели (Ridge, Lasso, LinearRegression): coef_
+        - Pipeline с препроцессингом
+        
+        Args:
+            model_path: Путь к файлу модели (.joblib)
+            config_data: Данные конфигурации с информацией о признаках
+            
+        Returns:
+            Словарь {имя_признака: важность} или None
+        """
+        if not model_path.exists():
+            print(f"[AGGREGATE] WARNING: Model file not found: {model_path}")
+            return None
+        
+        try:
+            model = joblib.load(model_path)
+        except Exception as e:
+            print(f"[AGGREGATE] WARNING: Could not load model: {e}")
+            return None
+        
+        # Получаем имена признаков из конфигурации
+        numerical_features = config_data.get('data', {}).get('numerical_features', [])
+        
+        # Если модель - Pipeline, извлекаем последний шаг (сама модель)
+        estimator = model
+        feature_names = list(numerical_features) if numerical_features else None
+        
+        if hasattr(model, 'steps'):
+            # Это Pipeline
+            for name, step in model.steps[:-1]:
+                # Проверяем, меняет ли препроцессинг количество признаков
+                if hasattr(step, 'get_feature_names_out'):
+                    try:
+                        feature_names = list(step.get_feature_names_out(feature_names))
+                    except Exception:
+                        pass
+                elif hasattr(step, 'n_output_features_'):
+                    # PolynomialFeatures и подобные
+                    if feature_names and step.n_output_features_ != len(feature_names):
+                        # Генерируем имена для полиномиальных признаков
+                        feature_names = [f"feature_{i}" for i in range(step.n_output_features_)]
+            
+            # Последний шаг - модель
+            estimator = model.steps[-1][1]
+        
+        # Извлекаем важность признаков в зависимости от типа модели
+        importances = None
+        
+        # Деревья решений и ансамбли
+        if hasattr(estimator, 'feature_importances_'):
+            importances = estimator.feature_importances_
+        
+        # Линейные модели
+        elif hasattr(estimator, 'coef_'):
+            coef = estimator.coef_
+            if coef.ndim > 1:
+                coef = coef.ravel()
+            importances = coef
+        
+        if importances is None:
+            print(f"[AGGREGATE] WARNING: Model type {type(estimator).__name__} does not support feature importance")
+            return None
+        
+        # Формируем словарь
+        if feature_names and len(feature_names) == len(importances):
+            return dict(zip(feature_names, importances))
+        elif feature_names and len(feature_names) != len(importances):
+            # Количество признаков изменилось (например, PolynomialFeatures)
+            feature_names_generated = [f"feature_{i}" for i in range(len(importances))]
+            return dict(zip(feature_names_generated, importances))
+        else:
+            # Нет имён признаков - используем индексы
+            return {f"feature_{i}": imp for i, imp in enumerate(importances)}
     
     def _aggregate_results(self, base_path: Path) -> tuple:
         """
@@ -366,9 +514,12 @@ class AggregateResultsCallback(Callback):
             # Берём только лучшую комбинацию
             best_result = cv_results[best_index]
             
-            # Извлекаем информацию о разбиении только один раз
+            # Извлекаем информацию о разбиении только один раз (приоритетно из metrics.json)
             if cv_info is None:
-                cv_info = self._extract_cv_split_info(grid_search_data)
+                cv_info = self._extract_cv_info_from_metrics(metrics_data)
+                # Fallback на grid_search.json если в metrics.json нет информации
+                if cv_info.get('cv_raw') is None:
+                    cv_info = self._extract_cv_split_info(grid_search_data)
             
             test_score = best_result.get('mean_test_score', 'N/A')
             if isinstance(test_score, (int, float)):
@@ -470,14 +621,44 @@ class AggregateResultsCallback(Callback):
             "",
             f"- **Дата формирования (UTC):** {generated_at}",
             f"- **Количество моделей:** {len(df)}",
+            f"- **Метрика сравнения:** {df["scoring_metric"][0]}",
             "",
-            "## Рейтинг моделей по test_score_mean",
+        ]
+        
+        # Добавляем информацию о параметрах кросс-валидации
+        # cv_info извлекается из _aggregate_results и передаётся через базовый класс
+        # Нужно получить его повторно из первого доступного metrics.json
+        cv_info_for_report = None
+        architecture_folders = self._find_architecture_folders(base_path)
+        for arch_folder in architecture_folders:
+            metrics_file = arch_folder / 'report' / 'metrics.json'
+            metrics_data = self._load_json_file(metrics_file)
+            if metrics_data:
+                cv_info_for_report = self._extract_cv_info_from_metrics(metrics_data)
+                if cv_info_for_report.get('cv_raw'):
+                    break
+        
+        if cv_info_for_report and cv_info_for_report.get('cv_type'):
+            lines.extend([
+                "## Параметры кросс-валидации",
+                "",
+                f"- **Тип кросс-валидации:** {cv_info_for_report.get('cv_type', 'N/A')}",
+                f"- **Количество фолдов (n_splits):** {cv_info_for_report.get('n_splits', 'N/A')}",
+                f"- **Перемешивание (shuffle):** {cv_info_for_report.get('shuffle', 'N/A')}",
+                f"- **Random state:** {cv_info_for_report.get('random_state', 'N/A')}",
+                "",
+            ])
+        
+        lines.extend([
+            "## ТОП-10 моделей по test_score_mean",
             "",
             "| Ранг | Pipeline | test_score_mean | test_score_std | val_score | Гиперпараметры |",
             "|---:|---|---:|---:|---:|---|",
-        ]
+        ])
         
-        for rank, (_, row) in enumerate(df.iterrows(), start=1):
+        # Ограничиваем таблицу ТОП-10
+        top_n = min(10, len(df))
+        for rank, (_, row) in enumerate(df.head(top_n).iterrows(), start=1):
             pipeline = row.get('pipeline', 'N/A')
             test_mean = row.get('test_score_mean')
             test_std = row.get('test_score_std')
@@ -494,6 +675,16 @@ class AggregateResultsCallback(Callback):
             
             lines.append(f"| {rank} | {pipeline} | {test_mean_str} | {test_std_str} | {val_str} | `{hyperparams_escaped}` |")
         
+        lines.append("")
+        
+        # Список всех рассчитанных моделей
+        lines.extend([
+            "## Все рассчитанные модели",
+            "",
+        ])
+        
+        model_names = df['pipeline'].tolist()
+        lines.append(", ".join(model_names))
         lines.append("")
         
         # Добавляем информацию о лучшей модели
@@ -549,6 +740,74 @@ class AggregateResultsCallback(Callback):
                     lines.append(f"| val_score | {best_val} | {baseline_val} | N/A |")
                 
                 lines.append("")
+        
+        # Копируем графики лучшей модели и добавляем в отчёт
+        if len(df) > 0:
+            best_architecture = df.iloc[0].get('architecture', '')
+            best_plots_dir = base_path / best_architecture / 'report' / 'plots'
+            
+            if best_plots_dir.exists():
+                # Создаём папку plots в total_result
+                plots_target_dir = total_result_dir / 'plots'
+                plots_target_dir.mkdir(parents=True, exist_ok=True)
+                
+                copied_plots = []
+                
+                # Копируем actual_vs_predicted.png
+                actual_vs_pred_src = best_plots_dir / 'actual_vs_predicted.png'
+                if actual_vs_pred_src.exists():
+                    actual_vs_pred_dst = plots_target_dir / 'actual_vs_predicted.png'
+                    shutil.copy2(actual_vs_pred_src, actual_vs_pred_dst)
+                    copied_plots.append(('actual_vs_predicted', 'Сравнение предсказанных и истинных значений'))
+                    print(f"[AGGREGATE] Copied: {actual_vs_pred_dst}")
+                
+                # Копируем residuals.png
+                residuals_src = best_plots_dir / 'residuals.png'
+                if residuals_src.exists():
+                    residuals_dst = plots_target_dir / 'residuals.png'
+                    shutil.copy2(residuals_src, residuals_dst)
+                    copied_plots.append(('residuals', 'Распределение остатков'))
+                    print(f"[AGGREGATE] Copied: {residuals_dst}")
+                
+                # Добавляем секцию с графиками в markdown
+                if copied_plots:
+                    lines.extend([
+                        "## Графики лучшей модели",
+                        "",
+                    ])
+                    for plot_name, plot_title in copied_plots:
+                        lines.extend([
+                            f"### {plot_title}",
+                            "",
+                            f"![{plot_title}](plots/{plot_name}.png)",
+                            "",
+                        ])
+            
+            # Feature Importance для лучшей модели
+            best_architecture = df.iloc[0].get('architecture', '')
+            model_path = base_path / best_architecture / 'model.joblib'
+            config_path = base_path / best_architecture / '.hydra' / 'config.yaml'
+            
+            if model_path.exists() and config_path.exists():
+                config_data = self._load_yaml_file(config_path)
+                if config_data:
+                    feature_importance = self._extract_feature_importance(model_path, config_data)
+                    
+                    if feature_importance:
+                        # Сортируем по важности
+                        sorted_importance = sorted(feature_importance.items(), key=lambda x: abs(x[1]), reverse=True)
+                        
+                        lines.extend([
+                            "## Feature Importance лучшей модели",
+                            "",
+                            "| Признак | Важность |",
+                            "|---|---:|",
+                        ])
+                        
+                        for feature, importance in sorted_importance:
+                            lines.append(f"| {feature} | {importance:.6g} |")
+                        
+                        lines.append("")
         
         markdown_content = "\n".join(lines)
         
