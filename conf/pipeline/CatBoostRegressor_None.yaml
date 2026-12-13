@@ -1,0 +1,9 @@
+defaults:
+  - /grid_param: grid_CatBoostRegressor_None
+
+name: CatBoostRegressor_None
+
+model:
+  _target_: catboost.CatBoostRegressor
+  random_state: ${seed}
+  verbose: 0

@@ -36,7 +36,6 @@ class AggregateResultsCallback(Callback):
     def __init__(
         self,
         enabled: bool = True,
-        output_format: str = "csv",
         aggregate_on_multirun: bool = True,
     ):
         """
@@ -48,18 +47,9 @@ class AggregateResultsCallback(Callback):
             aggregate_on_multirun: Агрегировать ли только после multirun
         """
         self.enabled = enabled
-        self.output_format = output_format
+        self.output_format = "csv"
         self.aggregate_on_multirun = aggregate_on_multirun
     
-    def on_job_end(self, config: DictConfig, **kwargs) -> None:
-        """
-        Вызывается после завершения каждого job.
-        
-        Args:
-            config: Конфигурация Hydra
-        """
-        # on_job_end вызывается для каждого job, но агрегацию делаем только в on_multirun_end
-        pass
     
     def on_multirun_end(self, config: DictConfig, **kwargs) -> None:
         """
@@ -78,7 +68,6 @@ class AggregateResultsCallback(Callback):
         # Получаем информацию о текущем запуске
         try:
             # Используем HydraConfig для получения runtime информации
-            print("[AGGREGATE] Attempting to get HydraConfig...")
             print(f"[AGGREGATE] HydraConfig obtained: {type(config)}")
             
             # Получаем путь к директории результатов
@@ -93,7 +82,6 @@ class AggregateResultsCallback(Callback):
             print(f"[AGGREGATE] Runtime output dir: {output_dir}")
             
             # Структура: reports/multirun/YYYY-MM-DD/HH-MM-SS/architecture/
-            # Нужно подняться на уровень архитектуры
             base_path = output_dir
             
             # Если мы находимся в папке архитектуры, поднимаемся на уровень выше
@@ -108,8 +96,6 @@ class AggregateResultsCallback(Callback):
                 self._save_results(df, base_path)
                 self._save_markdown_report(df, base_path)
                 
-                if cv_info:
-                    self._save_cv_split_info(cv_info, base_path)
                 
                 print("="*60)
                 print(f"[AGGREGATE] Total architectures processed: {len(df)}")
@@ -182,13 +168,9 @@ class AggregateResultsCallback(Callback):
         """
         config_file = arch_folder / '.hydra' / 'config.yaml'
         
-        if not config_file.exists():
-            return "N/A"
         
         config_data = self._load_yaml_file(config_file)
         
-        if not config_data:
-            return "N/A"
         
         pipeline_steps = []
         
@@ -224,9 +206,6 @@ class AggregateResultsCallback(Callback):
         
         return "N/A"
     
-    def _extract_scoring_metric(self, grid_search_data: Dict) -> str:
-        """Извлекает название scoring метрики из данных grid_search."""
-        return grid_search_data.get('scoring', 'unknown')
     
     def _extract_val_score(self, metrics_data: Dict, scoring_metric: str) -> Optional[float]:
         """
@@ -421,7 +400,7 @@ class AggregateResultsCallback(Callback):
         """
         try:
             # Путь к данным
-            data_path = Path("data/raw/saurabhshahane/wild-blueberry-yield-prediction/Data in Brief/Data in Brief/WildBlueberryPollinationSimulationData.csv")
+            data_path = Path(config_data.get('data', {}).get('path', 'yield'))
             
             if not data_path.exists():
                 print(f"[AGGREGATE] WARNING: Data file not found: {data_path}")
@@ -441,6 +420,7 @@ class AggregateResultsCallback(Callback):
                                       if col != target_feature and col != 'Row#']
             
             # Подготавливаем X и y
+            df = df[df["Row#"] < 759]
             X = df[numerical_features]
             y = df[target_feature]
             
@@ -498,9 +478,6 @@ class AggregateResultsCallback(Callback):
         Returns:
             Словарь {имя_признака: важность} или None
         """
-        if not model_path.exists():
-            print(f"[AGGREGATE] WARNING: Model file not found: {model_path}")
-            return None
         
         try:
             model = joblib.load(model_path)
@@ -593,10 +570,6 @@ class AggregateResultsCallback(Callback):
         """
         architecture_folders = self._find_architecture_folders(base_path)
         
-        if not architecture_folders:
-            print(f"[AGGREGATE] WARNING: No architecture folders found in {base_path}")
-            return pd.DataFrame(), None
-        
         print(f"[AGGREGATE] Found {len(architecture_folders)} architecture folders")
         
         all_results = []
@@ -609,29 +582,17 @@ class AggregateResultsCallback(Callback):
             grid_search_file = arch_folder / 'report' / 'grid_search.json'
             grid_search_data = self._load_json_file(grid_search_file)
             
-            if not grid_search_data:
-                print(f"[AGGREGATE]    WARNING: Could not load grid_search.json")
-                continue
             
             # Загружаем metrics.json для получения val_score
             metrics_file = arch_folder / 'report' / 'metrics.json'
             metrics_data = self._load_json_file(metrics_file)
             
-            scoring_metric = self._extract_scoring_metric(grid_search_data)
+            scoring_metric = grid_search_data.get('scoring', 'unknown')
             val_score = self._extract_val_score(metrics_data, scoring_metric)
-            
-            # Пропускаем архитектуру, если нет val_score
-            if val_score is None:
-                print(f"[AGGREGATE]    SKIPPED: no val_score")
-                continue
             
             # Определяем индекс лучшей комбинации
             best_index = grid_search_data.get('best_index', 0)
             cv_results = grid_search_data.get('cv_results', [])
-            
-            if not cv_results or best_index >= len(cv_results):
-                print(f"[AGGREGATE]    WARNING: no cv_results")
-                continue
             
             # Берём только лучшую комбинацию
             best_result = cv_results[best_index]
@@ -693,9 +654,6 @@ class AggregateResultsCallback(Callback):
             df: DataFrame с результатами
             base_path: Базовый путь для создания папки total_result
         """
-        if df.empty:
-            print("[AGGREGATE] WARNING: No data to save")
-            return
         
         # Создаём папку total_result
         total_result_dir = base_path / 'total_result'
@@ -714,12 +672,9 @@ class AggregateResultsCallback(Callback):
             print(f"[AGGREGATE] Results saved to {json_path}")
         
         if self.output_format in ('excel', 'all'):
-            try:
-                excel_path = str(base_output) + '.xlsx'
-                df.to_excel(excel_path, index=False, engine='openpyxl')
-                print(f"[AGGREGATE] Results saved to {excel_path}")
-            except ImportError:
-                print("[AGGREGATE] WARNING: openpyxl required for Excel export")
+            excel_path = str(base_output) + '.xlsx'
+            df.to_excel(excel_path, index=False, engine='openpyxl')
+            print(f"[AGGREGATE] Results saved to {excel_path}")
     
     def _save_markdown_report(self, df: pd.DataFrame, base_path: Path) -> None:
         """
@@ -940,20 +895,3 @@ class AggregateResultsCallback(Callback):
         
         print(f"[AGGREGATE] Markdown report saved to {md_path}")
     
-    def _save_cv_split_info(self, cv_info: Dict[str, Any], base_path: Path) -> None:
-        """
-        Сохраняет информацию о параметрах разбиения в отдельный файл.
-        
-        Args:
-            cv_info: Словарь с информацией о разбиении
-            base_path: Базовый путь для создания папки total_result
-        """
-        total_result_dir = base_path / 'total_result'
-        total_result_dir.mkdir(parents=True, exist_ok=True)
-        
-        cv_info_path = total_result_dir / 'cv_split_info.json'
-        
-        with open(cv_info_path, 'w', encoding='utf-8') as f:
-            json.dump(cv_info, f, ensure_ascii=False, indent=2)
-        
-        print(f"[AGGREGATE] CV split info saved to {cv_info_path}")

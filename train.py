@@ -146,18 +146,12 @@ def main(cfg: DictConfig):
         print(f"\n📊 Лучший trial: {study.best_trial.value:.4f}")
         print(f"📋 Лучшие параметры: {study.best_trial.params}")
         
-        grid = optuna_search  # Для совместимости с generate_report
-    else:
-        print("\n⚠️ grid_param не найден, обучение без подбора параметров")
-        model = pipeline
-        model.fit(X_train, y_train)
-        grid = None
 
-    # 5. Оценка на тесте
+    # 5. Оценка на валидации
     y_pred = model.predict(X_val)    
     # 6. Генерация отчёта
     report_output = hydra.core.hydra_config.HydraConfig.get().runtime.output_dir + cfg.output_path
-    generate_report(y_true=Y_val, y_pred=y_pred, cfg=cfg, model=model, output_dir=report_output, grid=grid)
+    generate_report(y_true=Y_val, y_pred=y_pred, cfg=cfg, model=model, output_dir=report_output, grid=optuna_search)
 
     # 7. Сохранение модели
     model_output = hydra.core.hydra_config.HydraConfig.get().runtime.output_dir + cfg.output_path

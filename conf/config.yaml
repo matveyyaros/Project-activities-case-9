@@ -18,10 +18,10 @@ hydra:
     aggregate_results:
       _target_: project_activities_case_9.callbacks.AggregateResultsCallback
       enabled: true
-      output_format: csv
       aggregate_on_multirun: true
 
 data:
+  path: data/raw/saurabhshahane/wild-blueberry-yield-prediction/Data in Brief/Data in Brief/WildBlueberryPollinationSimulationData.csv
   test_size: 0.2
   target_feature:
     yield
