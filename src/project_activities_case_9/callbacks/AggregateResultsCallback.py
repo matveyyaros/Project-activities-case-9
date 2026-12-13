@@ -21,6 +21,8 @@ import pandas as pd
 from hydra.core.hydra_config import HydraConfig
 from hydra.experimental.callback import Callback
 from omegaconf import DictConfig, OmegaConf
+from sklearn.inspection import permutation_importance
+from sklearn.model_selection import train_test_split
 
 
 class AggregateResultsCallback(Callback):
@@ -378,19 +380,120 @@ class AggregateResultsCallback(Callback):
         
         return cv_info
     
-    def _extract_feature_importance(self, model_path: Path, config_data: Dict) -> Optional[Dict[str, float]]:
+    def _is_linear_model(self, estimator) -> bool:
+        """
+        Проверяет, является ли модель линейной.
+        
+        Args:
+            estimator: Объект модели
+            
+        Returns:
+            True если модель линейная, иначе False
+        """
+        linear_models = [
+            'LinearRegression', 'Ridge', 'Lasso', 'ElasticNet',
+            'SGDRegressor', 'HuberRegressor', 'PassiveAggressiveRegressor',
+            ' BayesianRidge', 'ARDRegression', 'OrthogonalMatchingPursuit',
+            'Lars', 'LassoLars', 'LassoLarsIC', 'RidgeCV', 'LassoCV',
+            'ElasticNetCV', 'LarsCV', 'LassoLarsCV', 'OrthogonalMatchingPursuitCV'
+        ]
+        model_name = type(estimator).__name__
+        return model_name in linear_models
+    
+    def _calculate_permutation_importance(
+        self, 
+        model, 
+        config_data: Dict, 
+        random_state: Optional[int] = None
+    ) -> Optional[Dict[str, float]]:
+        """
+        Вычисляет Feature Importance через permutation_importance для линейных моделей.
+        
+        Использует тестовую выборку для расчёта важности признаков.
+        
+        Args:
+            model: Обученная модель (Pipeline)
+            config_data: Данные конфигурации
+            random_state: Random state для воспроизводимости
+            
+        Returns:
+            Словарь {имя_признака: важность} или None
+        """
+        try:
+            # Путь к данным
+            data_path = Path("data/raw/saurabhshahane/wild-blueberry-yield-prediction/Data in Brief/Data in Brief/WildBlueberryPollinationSimulationData.csv")
+            
+            if not data_path.exists():
+                print(f"[AGGREGATE] WARNING: Data file not found: {data_path}")
+                return None
+            
+            # Загружаем данные
+            df = pd.read_csv(data_path)
+            
+            # Получаем параметры из конфигурации
+            target_feature = config_data.get('data', {}).get('target_feature', 'yield')
+            numerical_features = config_data.get('data', {}).get('numerical_features', [])
+            test_size = config_data.get('data', {}).get('test_size', 0.2)
+            
+            if not numerical_features:
+                # Если признаки не указаны, используем все числовые кроме целевой
+                numerical_features = [col for col in df.select_dtypes(include=[np.number]).columns 
+                                      if col != target_feature and col != 'Row#']
+            
+            # Подготавливаем X и y
+            X = df[numerical_features]
+            y = df[target_feature]
+            
+            # Разделяем на train/test с тем же random_state
+            X_train, X_test, y_train, y_test = train_test_split(
+                X, y, test_size=test_size, random_state=random_state
+            )
+            
+            print(f"[AGGREGATE] Calculating permutation importance with random_state={random_state}")
+            
+            # Вычисляем permutation importance
+            result = permutation_importance(
+                model, X_test, y_test,
+                n_repeats=10,
+                random_state=random_state,
+                n_jobs=-1
+            )
+            
+            # Формируем словарь важности
+            importance_dict = dict(zip(numerical_features, result.importances_mean))
+            
+            # Сортируем по важности
+            sorted_importance = dict(sorted(importance_dict.items(), key=lambda x: abs(x[1]), reverse=True))
+            
+            print(f"[AGGREGATE] Permutation importance calculated for {len(sorted_importance)} features")
+            
+            return sorted_importance
+            
+        except Exception as e:
+            print(f"[AGGREGATE] WARNING: Error calculating permutation importance: {e}")
+            import traceback
+            traceback.print_exc()
+            return None
+    
+    def _extract_feature_importance(
+        self, 
+        model_path: Path, 
+        config_data: Dict, 
+        cv_info: Optional[Dict] = None
+    ) -> Optional[Dict[str, float]]:
         """
         Извлекает feature importance из обученной модели.
         
         Поддерживает:
         - Деревья решений (DecisionTree): feature_importances_
         - Ансамбли (RandomForest, GradientBoosting): feature_importances_
-        - Линейные модели (Ridge, Lasso, LinearRegression): coef_
+        - Линейные модели (Ridge, Lasso, LinearRegression): permutation_importance
         - Pipeline с препроцессингом
         
         Args:
             model_path: Путь к файлу модели (.joblib)
             config_data: Данные конфигурации с информацией о признаках
+            cv_info: Информация о кросс-валидации (содержит random_state)
             
         Returns:
             Словарь {имя_признака: важность} или None
@@ -430,34 +533,53 @@ class AggregateResultsCallback(Callback):
             # Последний шаг - модель
             estimator = model.steps[-1][1]
         
-        # Извлекаем важность признаков в зависимости от типа модели
-        importances = None
+        # Для линейных моделей используем permutation_importance
+        if self._is_linear_model(estimator):
+            print(f"[AGGREGATE] Linear model detected: {type(estimator).__name__}")
+            
+            # Получаем random_state из cv_info
+            random_state = None
+            if cv_info:
+                random_state = cv_info.get('random_state')
+            
+            # Вычисляем permutation importance
+            perm_importance = self._calculate_permutation_importance(
+                model, config_data, random_state
+            )
+            
+            if perm_importance:
+                return perm_importance
+            
+            # Fallback на coef_ если permutation_importance не удался
+            print("[AGGREGATE] Fallback to coef_ for feature importance")
+            if hasattr(estimator, 'coef_'):
+                coef = estimator.coef_
+                if coef.ndim > 1:
+                    coef = coef.ravel()
+                importances = np.abs(coef)  # Используем абсолютные значения
+                
+                if feature_names and len(feature_names) == len(importances):
+                    return dict(zip(feature_names, importances))
+                else:
+                    feature_names_generated = [f"feature_{i}" for i in range(len(importances))]
+                    return dict(zip(feature_names_generated, importances))
+            
+            return None
         
         # Деревья решений и ансамбли
         if hasattr(estimator, 'feature_importances_'):
             importances = estimator.feature_importances_
+            
+            if feature_names and len(feature_names) == len(importances):
+                return dict(zip(feature_names, importances))
+            elif feature_names and len(feature_names) != len(importances):
+                feature_names_generated = [f"feature_{i}" for i in range(len(importances))]
+                return dict(zip(feature_names_generated, importances))
+            else:
+                return {f"feature_{i}": imp for i, imp in enumerate(importances)}
         
-        # Линейные модели
-        elif hasattr(estimator, 'coef_'):
-            coef = estimator.coef_
-            if coef.ndim > 1:
-                coef = coef.ravel()
-            importances = coef
-        
-        if importances is None:
-            print(f"[AGGREGATE] WARNING: Model type {type(estimator).__name__} does not support feature importance")
-            return None
-        
-        # Формируем словарь
-        if feature_names and len(feature_names) == len(importances):
-            return dict(zip(feature_names, importances))
-        elif feature_names and len(feature_names) != len(importances):
-            # Количество признаков изменилось (например, PolynomialFeatures)
-            feature_names_generated = [f"feature_{i}" for i in range(len(importances))]
-            return dict(zip(feature_names_generated, importances))
-        else:
-            # Нет имён признаков - используем индексы
-            return {f"feature_{i}": imp for i, imp in enumerate(importances)}
+        print(f"[AGGREGATE] WARNING: Model type {type(estimator).__name__} does not support feature importance")
+        return None
     
     def _aggregate_results(self, base_path: Path) -> tuple:
         """
@@ -791,7 +913,8 @@ class AggregateResultsCallback(Callback):
             if model_path.exists() and config_path.exists():
                 config_data = self._load_yaml_file(config_path)
                 if config_data:
-                    feature_importance = self._extract_feature_importance(model_path, config_data)
+                    # Передаём cv_info для получения random_state
+                    feature_importance = self._extract_feature_importance(model_path, config_data, cv_info_for_report)
                     
                     if feature_importance:
                         # Сортируем по важности
