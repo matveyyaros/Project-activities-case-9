@@ -1,0 +1,40 @@
+{
+  "generated_at": "2026-12-13T22:53:42+00:00",
+  "model": {
+    "name": "LinearRegression_Normalizer",
+    "class": "Pipeline"
+  },
+  "task_type": "regression",
+  "sample_count": 152,
+  "metrics": {
+    "mae": 516.0633913325148,
+    "rmse": 606.6779941503939,
+    "r2": 0.8089051638698236
+  },
+  "classification_report": null,
+  "confusion_matrix": null,
+  "plots": [
+    "plots/metrics.png",
+    "plots/actual_vs_predicted.png",
+    "plots/residuals.png",
+    "plots/grid_search_scores.png"
+  ],
+  "grid_search": {
+    "available": true,
+    "search_class": "OptunaSearchCV",
+    "best_params": {
+      "prep_1_PolynomialFeatures__degree": 3,
+      "model__positive": true
+    },
+    "best_score": 0.7906393054363177,
+    "best_index": 3,
+    "scoring": "r2",
+    "refit": true,
+    "cv": "KFold(n_splits=10, random_state=3402, shuffle=True)",
+    "n_splits": 10,
+    "best_estimator_class": "Pipeline",
+    "candidates_count": 10,
+    "score_key": "mean_test_score",
+    "grid_plot": "plots/grid_search_scores.png"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "generated_at": "2026-12-13T22:50:26+00:00",
+  "model": {
+    "name": "DecisionTreeRegressor_None",
+    "class": "Pipeline"
+  },
+  "task_type": "regression",
+  "sample_count": 152,
+  "metrics": {
+    "mae": 260.01809211035817,
+    "rmse": 335.91833279278575,
+    "r2": 0.9414131862598533
+  },
+  "classification_report": null,
+  "confusion_matrix": null,
+  "plots": [
+    "plots/metrics.png",
+    "plots/actual_vs_predicted.png",
+    "plots/residuals.png",
+    "plots/grid_search_scores.png"
+  ],
+  "grid_search": {
+    "available": true,
+    "search_class": "OptunaSearchCV",
+    "best_params": {
+      "model__criterion": "squared_error",
+      "model__max_depth": 36,
+      "model__min_samples_split": 7,
+      "model__min_samples_leaf": 1,
+      "model__max_leaf_nodes": 239,
+      "model__min_impurity_decrease": 247.30388147615167,
+      "model__max_features": 0.9429436139430121,
+      "model__ccp_alpha": 161.79184007988255
+    },
+    "best_score": 0.9226751670566689,
+    "best_index": 494,
+    "scoring": "r2",
+    "refit": true,
+    "cv": "KFold(n_splits=10, random_state=3402, shuffle=True)",
+    "n_splits": 10,
+    "best_estimator_class": "Pipeline",
+    "candidates_count": 500,
+    "score_key": "mean_test_score",
+    "grid_plot": "plots/grid_search_scores.png"
+  }
+}

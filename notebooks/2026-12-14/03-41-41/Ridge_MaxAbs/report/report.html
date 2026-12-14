@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Отчёт о качестве модели</title>
+<style>
+body { max-width: 1050px; margin: 36px auto; padding: 0 22px; font: 16px/1.55 Arial, sans-serif; color: #222; }
+h1, h2 { color: #183153; }
+.meta { color: #555; }
+table { border-collapse: collapse; width: 100%; margin: 18px 0 28px; }
+th, td { border: 1px solid #d8dee8; padding: 10px 12px; text-align: left; }
+th { background: #f1f4f8; }
+figure { margin: 26px 0 34px; }
+img { max-width: 100%; height: auto; border: 1px solid #e1e5eb; }
+figcaption { color: #666; margin-top: 6px; }
+</style>
+</head>
+<body>
+<h1>Отчёт о качестве модели</h1>
+<div class="meta"><p><b>Модель:</b> Ridge_MaxAbs<br>
+<b>Тип задачи:</b> Регрессия<br><b>Количество объектов:</b> 152<br>
+<b>Дата формирования (UTC):</b> 2026-12-13T23:29:25+00:00</p></div>
+<h2>Метрики качества</h2>
+<table><thead><tr><th>Метрика</th><th>Значение</th></tr></thead><tbody><tr><td>MAE</td><td>207.533</td></tr><tr><td>RMSE</td><td>254.716</td></tr><tr><td>R²</td><td>0.966314</td></tr></tbody></table>
+
+<h2>Графики</h2>
+<figure><img src="plots/metrics.png" alt="metrics"><figcaption>Metrics</figcaption></figure><figure><img src="plots/actual_vs_predicted.png" alt="actual_vs_predicted"><figcaption>Actual Vs Predicted</figcaption></figure><figure><img src="plots/residuals.png" alt="residuals"><figcaption>Residuals</figcaption></figure>
+<h2>Результаты GridSearch</h2>
+<h3>Лучшие параметры</h3><pre>{
+  &quot;prep_1_PolynomialFeatures__degree&quot;: 3,
+  &quot;model__alpha&quot;: 1.0047804935666574e-06,
+  &quot;model__positive&quot;: false
+}</pre>
+<p><b>Лучшая оценка:</b> 0.949107869887307</p>
+<p><b>Проверено комбинаций:</b> 100</p>
+<p><b>Количество фолдов:</b> 10</p>
+<p><b>Метрика GridSearch (scoring):</b> r2</p>
+<h3>Лучшие комбинации параметров</h3><table><thead><tr><th>Ранг</th><th>Средняя оценка</th><th>Стандартное отклонение</th><th>Параметры</th></tr></thead><tbody><tr><td>92</td><td>0.949107869887307</td><td>0.011102613134561259</td><td><code>{}</code></td></tr><tr><td>53</td><td>0.9491071805239708</td><td>0.011102342573161195</td><td><code>{}</code></td></tr><tr><td>98</td><td>0.9491070419346836</td><td>0.011102288277219296</td><td><code>{}</code></td></tr><tr><td>67</td><td>0.9491067318196473</td><td>0.011102166903821778</td><td><code>{}</code></td></tr><tr><td>96</td><td>0.94910499498415</td><td>0.011101490180789852</td><td><code>{}</code></td></tr><tr><td>85</td><td>0.9491000801795308</td><td>0.011099602546618152</td><td><code>{}</code></td></tr><tr><td>87</td><td>0.9490969886157027</td><td>0.011098435227806836</td><td><code>{}</code></td></tr><tr><td>80</td><td>0.9490960720502114</td><td>0.011098092044858883</td><td><code>{}</code></td></tr><tr><td>77</td><td>0.9490956122069238</td><td>0.011097920360175933</td><td><code>{}</code></td></tr><tr><td>47</td><td>0.9490945502871891</td><td>0.011097525136953302</td><td><code>{}</code></td></tr></tbody></table>
+<figure><img src="plots/grid_search_scores.png" alt="Результаты GridSearch"><figcaption>Сравнение результатов GridSearch</figcaption></figure>
+</body>
+</html>
