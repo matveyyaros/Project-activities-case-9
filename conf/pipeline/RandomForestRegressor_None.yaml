@@ -1,0 +1,11 @@
+defaults:
+  - /grid_param: grid_RandomForestRegressor_None
+
+name: RandomForestRegressor_None
+
+preprocessing:
+
+
+model:
+  _target_: sklearn.ensemble.RandomForestRegressor
+  random_state: ${seed}

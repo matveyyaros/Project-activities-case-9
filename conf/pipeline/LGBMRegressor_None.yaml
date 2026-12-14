@@ -1,0 +1,10 @@
+defaults:
+  - /grid_param: grid_LGBMRegressor_None
+
+name: LGBMRegressor_None
+
+model:
+  _target_: lightgbm.LGBMRegressor
+  random_state: ${seed}
+  n_jobs: -1
+  verbose: -1

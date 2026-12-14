@@ -1,0 +1,12 @@
+defaults:
+  - /grid_param: grid_XGBRegressor_None
+
+name: XGBRegressor_None
+
+preprocessing:
+
+
+model:
+  _target_: xgboost.XGBRegressor
+  random_state: ${seed}
+  n_jobs: -1

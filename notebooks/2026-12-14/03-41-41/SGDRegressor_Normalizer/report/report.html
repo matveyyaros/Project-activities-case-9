@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Отчёт о качестве модели</title>
+<style>
+body { max-width: 1050px; margin: 36px auto; padding: 0 22px; font: 16px/1.55 Arial, sans-serif; color: #222; }
+h1, h2 { color: #183153; }
+.meta { color: #555; }
+table { border-collapse: collapse; width: 100%; margin: 18px 0 28px; }
+th, td { border: 1px solid #d8dee8; padding: 10px 12px; text-align: left; }
+th { background: #f1f4f8; }
+figure { margin: 26px 0 34px; }
+img { max-width: 100%; height: auto; border: 1px solid #e1e5eb; }
+figcaption { color: #666; margin-top: 6px; }
+</style>
+</head>
+<body>
+<h1>Отчёт о качестве модели</h1>
+<div class="meta"><p><b>Модель:</b> SGDRegressor_Normalizer<br>
+<b>Тип задачи:</b> Регрессия<br><b>Количество объектов:</b> 152<br>
+<b>Дата формирования (UTC):</b> 2026-12-14T02:14:50+00:00</p></div>
+<h2>Метрики качества</h2>
+<table><thead><tr><th>Метрика</th><th>Значение</th></tr></thead><tbody><tr><td>MAE</td><td>745.93</td></tr><tr><td>RMSE</td><td>935.767</td></tr><tr><td>R²</td><td>0.545359</td></tr></tbody></table>
+
+<h2>Графики</h2>
+<figure><img src="plots/metrics.png" alt="metrics"><figcaption>Metrics</figcaption></figure><figure><img src="plots/actual_vs_predicted.png" alt="actual_vs_predicted"><figcaption>Actual Vs Predicted</figcaption></figure><figure><img src="plots/residuals.png" alt="residuals"><figcaption>Residuals</figcaption></figure>
+<h2>Результаты GridSearch</h2>
+<h3>Лучшие параметры</h3><pre>{
+  &quot;prep_1_PolynomialFeatures__degree&quot;: 1,
+  &quot;model__alpha&quot;: 0.00011330292489736911,
+  &quot;model__l1_ratio&quot;: 0.0003220613328677528,
+  &quot;model__penalty&quot;: &quot;l1&quot;,
+  &quot;model__loss&quot;: &quot;squared_error&quot;
+}</pre>
+<p><b>Лучшая оценка:</b> 0.4325086427489696</p>
+<p><b>Проверено комбинаций:</b> 100</p>
+<p><b>Количество фолдов:</b> 10</p>
+<p><b>Метрика GridSearch (scoring):</b> r2</p>
+<h3>Лучшие комбинации параметров</h3><table><thead><tr><th>Ранг</th><th>Средняя оценка</th><th>Стандартное отклонение</th><th>Параметры</th></tr></thead><tbody><tr><td>86</td><td>0.4325086427489696</td><td>0.07711168016328726</td><td><code>{}</code></td></tr><tr><td>82</td><td>0.4325086133295125</td><td>0.07711166121608834</td><td><code>{}</code></td></tr><tr><td>77</td><td>0.4325086056478499</td><td>0.07711165626884801</td><td><code>{}</code></td></tr><tr><td>70</td><td>0.43250860552819914</td><td>0.07711165619176051</td><td><code>{}</code></td></tr><tr><td>100</td><td>0.4325085787294302</td><td>0.0771116389324634</td><td><code>{}</code></td></tr><tr><td>91</td><td>0.43250855730937454</td><td>0.07711162513720718</td><td><code>{}</code></td></tr><tr><td>89</td><td>0.4325085381979858</td><td>0.07711161282887412</td><td><code>{}</code></td></tr><tr><td>84</td><td>0.432508531037454</td><td>0.07711160821726448</td><td><code>{}</code></td></tr><tr><td>88</td><td>0.4325085212833416</td><td>0.0771116019353236</td><td><code>{}</code></td></tr><tr><td>95</td><td>0.4325085183015861</td><td>0.07711160001496109</td><td><code>{}</code></td></tr></tbody></table>
+<figure><img src="plots/grid_search_scores.png" alt="Результаты GridSearch"><figcaption>Сравнение результатов GridSearch</figcaption></figure>
+</body>
+</html>

@@ -1,0 +1,11 @@
+defaults:
+  - /grid_param: grid_DecisionTreeRegressor_None
+
+name: DecisionTreeRegressor_None
+
+preprocessing:
+
+
+model:
+  _target_: sklearn.tree.DecisionTreeRegressor
+  random_state: ${seed}

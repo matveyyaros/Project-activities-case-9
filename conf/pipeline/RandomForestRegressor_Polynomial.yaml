@@ -1,0 +1,13 @@
+defaults:
+  - /grid_param: grid_RandomForestRegressor_Polynomial
+
+name: RandomForestRegressor_Polynomial
+
+preprocessing:
+
+  - _target_: sklearn.preprocessing.PolynomialFeatures
+    include_bias: false
+
+model:
+  _target_: sklearn.ensemble.RandomForestRegressor
+  random_state: ${seed}

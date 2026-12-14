@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Отчёт о качестве модели</title>
+<style>
+body { max-width: 1050px; margin: 36px auto; padding: 0 22px; font: 16px/1.55 Arial, sans-serif; color: #222; }
+h1, h2 { color: #183153; }
+.meta { color: #555; }
+table { border-collapse: collapse; width: 100%; margin: 18px 0 28px; }
+th, td { border: 1px solid #d8dee8; padding: 10px 12px; text-align: left; }
+th { background: #f1f4f8; }
+figure { margin: 26px 0 34px; }
+img { max-width: 100%; height: auto; border: 1px solid #e1e5eb; }
+figcaption { color: #666; margin-top: 6px; }
+</style>
+</head>
+<body>
+<h1>Отчёт о качестве модели</h1>
+<div class="meta"><p><b>Модель:</b> Ridge_Quantile<br>
+<b>Тип задачи:</b> Регрессия<br><b>Количество объектов:</b> 152<br>
+<b>Дата формирования (UTC):</b> 2026-12-13T23:31:09+00:00</p></div>
+<h2>Метрики качества</h2>
+<table><thead><tr><th>Метрика</th><th>Значение</th></tr></thead><tbody><tr><td>MAE</td><td>298.511</td></tr><tr><td>RMSE</td><td>380.28</td></tr><tr><td>R²</td><td>0.924918</td></tr></tbody></table>
+
+<h2>Графики</h2>
+<figure><img src="plots/metrics.png" alt="metrics"><figcaption>Metrics</figcaption></figure><figure><img src="plots/actual_vs_predicted.png" alt="actual_vs_predicted"><figcaption>Actual Vs Predicted</figcaption></figure><figure><img src="plots/residuals.png" alt="residuals"><figcaption>Residuals</figcaption></figure>
+<h2>Результаты GridSearch</h2>
+<h3>Лучшие параметры</h3><pre>{
+  &quot;prep_0_QuantileTransformer__n_quantiles&quot;: 27,
+  &quot;prep_1_PolynomialFeatures__degree&quot;: 3,
+  &quot;model__alpha&quot;: 0.11992620090254551,
+  &quot;model__positive&quot;: false
+}</pre>
+<p><b>Лучшая оценка:</b> 0.9146745135066597</p>
+<p><b>Проверено комбинаций:</b> 100</p>
+<p><b>Количество фолдов:</b> 10</p>
+<p><b>Метрика GridSearch (scoring):</b> r2</p>
+<h3>Лучшие комбинации параметров</h3><table><thead><tr><th>Ранг</th><th>Средняя оценка</th><th>Стандартное отклонение</th><th>Параметры</th></tr></thead><tbody><tr><td>68</td><td>0.9146745135066597</td><td>0.01609526893481524</td><td><code>{}</code></td></tr><tr><td>45</td><td>0.9144547392294587</td><td>0.014643832287687064</td><td><code>{}</code></td></tr><tr><td>64</td><td>0.9143604554543179</td><td>0.014733412706234095</td><td><code>{}</code></td></tr><tr><td>72</td><td>0.9131740134807563</td><td>0.015000415239206704</td><td><code>{}</code></td></tr><tr><td>48</td><td>0.9130440035146385</td><td>0.014424070203629642</td><td><code>{}</code></td></tr><tr><td>84</td><td>0.9130145594246244</td><td>0.018771557841932216</td><td><code>{}</code></td></tr><tr><td>54</td><td>0.912741713088501</td><td>0.016532690982240736</td><td><code>{}</code></td></tr><tr><td>41</td><td>0.912693558922806</td><td>0.016825424603962302</td><td><code>{}</code></td></tr><tr><td>34</td><td>0.9125366265106345</td><td>0.017969304249336113</td><td><code>{}</code></td></tr><tr><td>57</td><td>0.9125037479475182</td><td>0.019751721558756197</td><td><code>{}</code></td></tr></tbody></table>
+<figure><img src="plots/grid_search_scores.png" alt="Результаты GridSearch"><figcaption>Сравнение результатов GridSearch</figcaption></figure>
+</body>
+</html>

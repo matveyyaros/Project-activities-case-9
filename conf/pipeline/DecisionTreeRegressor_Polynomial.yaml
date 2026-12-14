@@ -1,0 +1,13 @@
+defaults:
+  - /grid_param: grid_DecisionTreeRegressor_Polynomial
+
+name: DecisionTreeRegressor_Polynomial
+
+preprocessing:
+
+  - _target_: sklearn.preprocessing.PolynomialFeatures
+    include_bias: false
+
+model:
+  _target_: sklearn.tree.DecisionTreeRegressor
+  random_state: ${seed}
