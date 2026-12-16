@@ -280,15 +280,79 @@ def _save_plots(output_dir: Path, task: str, y_true: np.ndarray, y_pred: np.ndar
     valid = [(name, value) for name, value in metric_values.items() if value is not None]
     if valid:
         labels = [_METRIC_TITLES.get(name, name) for name, _ in valid]
-        scores = [score for _, score in valid]
+        positions = np.arange(len(valid))
         fig, ax = plt.subplots(figsize=(max(7, len(valid) * 1.25), 4.5))
-        bars = ax.bar(labels, scores)
-        ax.set(title="Метрики качества модели", ylabel="Значение метрики")
-        ax.tick_params(axis="x", labelrotation=25)
-        for bar, score in zip(bars, scores):
-            ax.annotate(f"{score:.4g}", (bar.get_x() + bar.get_width() / 2, bar.get_height()),
-                        xytext=(0, 4), textcoords="offset points", ha="center", fontsize=8)
-        fig.tight_layout()
+
+        if task == "regression" and any(name == "r2" for name, _ in valid):
+            other_items = [(i, name, value) for i, (name, value) in enumerate(valid) if name != "r2"]
+            r2_items = [(i, value) for i, (name, value) in enumerate(valid) if name == "r2"]
+
+            if other_items:
+                other_positions = [i for i, _, _ in other_items]
+                other_scores = [value for _, _, value in other_items]
+                bars = ax.bar(
+                    other_positions,
+                    other_scores,
+                    width=0.65,
+                    label="Метрики ошибки (MAE, RMSE)"
+                )
+                for bar, score in zip(bars, other_scores):
+                    offset = 4 if score >= 0 else -12
+                    ax.annotate(f"{score:.4g}",
+                                (bar.get_x() + bar.get_width() / 2, bar.get_height()),
+                                xytext=(0, offset), textcoords="offset points",
+                                ha="center", fontsize=8)
+            ax.set_ylabel("Значение ошибки")
+
+            ax_r2 = ax.twinx()
+            r2_positions = [i for i, _ in r2_items]
+            r2_scores = [value for _, value in r2_items]
+            r2_bars = ax_r2.bar(r2_positions, r2_scores, width=0.65,
+                                color="tab:orange", label="R²")
+            for bar, score in zip(r2_bars, r2_scores):
+                offset = 4 if score >= 0 else -12
+                ax_r2.annotate(f"{score:.4g}",
+                               (bar.get_x() + bar.get_width() / 2, bar.get_height()),
+                               xytext=(0, offset), textcoords="offset points",
+                               ha="center", fontsize=8)
+
+            # Для R² используем полную шкалу 0–1. Если коэффициент выходит за этот диапазон, автоматически расширяем ось, чтобы значение не обрезалось.
+            
+            r2_min, r2_max = min(r2_scores), max(r2_scores)
+            if r2_min >= 0 and r2_max <= 1:
+                ax_r2.set_ylim(0, 1)
+            else:
+                padding = max((r2_max - r2_min) * 0.12, abs(r2_min) * 0.08,
+                              abs(r2_max) * 0.08, 0.1)
+                ax_r2.set_ylim(min(0, r2_min) - padding, max(1, r2_max) + padding)
+            ax_r2.set_ylabel("Коэффициент детерминации R²")
+
+            handles1, labels1 = ax.get_legend_handles_labels()
+            handles2, labels2 = ax_r2.get_legend_handles_labels()
+            if handles1 or handles2:
+                fig.legend(
+                    handles1 + handles2,
+                    labels1 + labels2,
+                    loc="lower center",
+                    bbox_to_anchor=(0.5, 0.01),
+                    ncol=2,
+                    frameon=False
+                )
+        else:
+            scores = [score for _, score in valid]
+            bars = ax.bar(positions, scores)
+            for bar, score in zip(bars, scores):
+                offset = 4 if score >= 0 else -12
+                ax.annotate(f"{score:.4g}",
+                            (bar.get_x() + bar.get_width() / 2, bar.get_height()),
+                            xytext=(0, offset), textcoords="offset points",
+                            ha="center", fontsize=8)
+            ax.set_ylabel("Значение метрики")
+
+        ax.set_xticks(positions)
+        ax.set_xticklabels(labels, rotation=25, ha="right")
+        ax.set_title("Метрики качества модели")
+        fig.tight_layout(rect=(0, 0.12, 1, 1))
         fig.savefig(plot_dir / "metrics.png", dpi=150, bbox_inches="tight")
         plt.close(fig)
         paths.append("plots/metrics.png")
@@ -700,6 +764,21 @@ figcaption {{ color: #666; margin-top: 6px; }}
 </html>
 """
 
+def _extract_architecture(config: Any) -> Any:
+    """Возвращает архитектурную часть конфигурации в JSON-совместимом виде."""
+    if isinstance(config, Mapping):
+        architecture_keys = ("defaults", "name", "preprocessing", "model")
+        architecture = {
+            key: _json_safe(config[key])
+            for key in architecture_keys
+            if key in config
+        }
+        # Если конфигурация имеет другую структуру, сохраняем её целиком,
+        # чтобы не потерять сведения о модели.
+        return architecture if architecture else _json_safe(config)
+    return _json_safe(config)
+
+
 # Основная функция генерации отчёта
 
 def generate_report(y_true, y_pred, cfg, model, output_dir, grid=None):
@@ -777,6 +856,7 @@ def generate_report(y_true, y_pred, cfg, model, output_dir, grid=None):
     result = {
         "generated_at": generated_at,
         "model": {"name": model_name, "class": type(model).__name__ if model is not None else None},
+        "architecture": _extract_architecture(config),
         "task_type": task,
         "sample_count": int(y_true.size),
         "metrics": metric_values,
