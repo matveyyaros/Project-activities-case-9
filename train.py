@@ -87,7 +87,7 @@ def main(cfg: DictConfig):
     print(OmegaConf.to_yaml(cfg))
     warnings.filterwarnings("ignore", category=ConvergenceWarning)
 
-    # 1. Загрузка данных
+    # 1. Загрузка данных из облака или получения сохраненной в папке
     load_data()
     df = pd.read_csv("data/raw/saurabhshahane/wild-blueberry-yield-prediction/Data in Brief/Data in Brief/WildBlueberryPollinationSimulationData.csv")
     df = df[df["Row#"] < 759]
@@ -148,6 +148,7 @@ def main(cfg: DictConfig):
         
 
     # 5. Оценка на валидации
+    # Получение предсказаний на валидации(забываем до агрегации)
     y_pred = model.predict(X_val)    
     # 6. Генерация отчёта
     report_output = hydra.core.hydra_config.HydraConfig.get().runtime.output_dir + cfg.output_path
